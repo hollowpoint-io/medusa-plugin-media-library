@@ -2,10 +2,16 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
+import {
+  parseMediaPagination,
+  validateMediaAssets,
+} from "../../../lib/validation"
 import { MEDIA_MODULE } from "../../../modules/media"
 import type MediaModuleService from "../../../modules/media/service"
 import { upsertMediaAssetsWorkflow } from "../../../workflows/upsert-media-assets"
 import type { MediaAssetInput } from "../../../workflows/steps/upsert-media-assets"
+
+const ALLOWED_SOURCES = new Set(["theme", "content", "upload"])
 
 /**
  * GET /admin/media — list the media library.
@@ -19,11 +25,14 @@ export async function GET(
 
   const { role, source, limit, offset } = req.query as Record<string, string>
   const filters: Record<string, unknown> = {}
-  if (role) filters.role = role
-  if (source) filters.source = source
+  if (typeof role === "string" && role.trim()) {
+    filters.role = role.trim().slice(0, 128)
+  }
+  if (typeof source === "string" && ALLOWED_SOURCES.has(source)) {
+    filters.source = source
+  }
 
-  const take = limit ? parseInt(limit, 10) : 200
-  const skip = offset ? parseInt(offset, 10) : 0
+  const { take, skip } = parseMediaPagination({ limit, offset })
 
   const [media_assets, count] = await service.listAndCountMediaAssets(filters, {
     take,
@@ -43,14 +52,14 @@ export async function POST(
   req: AuthenticatedMedusaRequest<RegisterBody>,
   res: MedusaResponse
 ) {
-  const assets = req.body?.assets ?? []
+  const validated = validateMediaAssets(req.body?.assets)
 
-  if (!Array.isArray(assets) || assets.length === 0) {
-    return res.status(400).json({ error: "assets[] required" })
+  if ("error" in validated) {
+    return res.status(400).json({ error: validated.error })
   }
 
   const { result } = await upsertMediaAssetsWorkflow(req.scope).run({
-    input: { assets },
+    input: { assets: validated.assets },
   })
 
   return res.json(result)

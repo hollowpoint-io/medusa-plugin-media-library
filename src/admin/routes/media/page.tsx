@@ -44,6 +44,7 @@ const MediaLibraryPage = () => {
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [uploadRole, setUploadRole] = useState("")
+  const [uploadAlt, setUploadAlt] = useState("")
   const [editing, setEditing] = useState<MediaAsset | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<MediaAsset | null>(null)
 
@@ -90,6 +91,7 @@ const MediaLibraryPage = () => {
               mime_type: file.type || null,
               role: uploadRole.trim() || null,
               source: "upload",
+              alt: uploadAlt.trim() || null,
             },
           ],
         },
@@ -101,6 +103,7 @@ const MediaLibraryPage = () => {
       setOpen(false)
       setFile(null)
       setUploadRole("")
+      setUploadAlt("")
     },
     onError: (e) => toast.error((e as Error).message || "Upload failed"),
   })
@@ -190,8 +193,8 @@ const MediaLibraryPage = () => {
       {!isLoading && !isError && visible.length === 0 && (
         <div className="px-6 py-8">
           <Text size="small" className="text-ui-fg-subtle">
-            No assets yet. Upload one, or run the backfill to import the migrated
-            theme images.
+            No assets yet. Upload an image above or register existing URLs via{" "}
+            <code>POST /admin/media</code>.
           </Text>
         </div>
       )}
@@ -298,8 +301,20 @@ const MediaLibraryPage = () => {
                     onChange={(e) => setUploadRole(e.target.value)}
                   />
                   <Text size="small" className="text-ui-fg-subtle">
-                    A hint for where this asset is used. Uploads are stored on
-                    Medusa S3 and added to the library.
+                    A hint for where this asset is used. Uploads use your
+                    configured Medusa File Module storage and are registered in
+                    the library.
+                  </Text>
+                </div>
+                <div className="flex flex-col gap-y-2">
+                  <Label>Alt text</Label>
+                  <Input
+                    placeholder="Describe the image for accessibility and SEO"
+                    value={uploadAlt}
+                    onChange={(e) => setUploadAlt(e.target.value)}
+                  />
+                  <Text size="small" className="text-ui-fg-subtle">
+                    Leave empty only when the image is decorative.
                   </Text>
                 </div>
               </div>
@@ -318,8 +333,8 @@ const MediaLibraryPage = () => {
           <Prompt.Header>
             <Prompt.Title>Remove from media library</Prompt.Title>
             <Prompt.Description>
-              Removes it from this library only — the file stays on S3 and
-              anywhere it's used.
+              Removes it from this library only — the underlying file stays in
+              your configured storage and anywhere it's used.
             </Prompt.Description>
           </Prompt.Header>
           <Prompt.Footer>

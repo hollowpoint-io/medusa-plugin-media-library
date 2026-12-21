@@ -4,6 +4,11 @@ import {
   type MediaAssetRecord,
 } from "../delete-media-asset"
 import { performUpsertMediaAssets, type MediaWriter } from "../upsert-media-assets"
+import {
+  isAllowedMediaUrl,
+  parseMediaPagination,
+  validateMediaAssets,
+} from "../validation"
 
 function mockWriter(
   existing: { id: string; url: string }[] = []
@@ -60,5 +65,40 @@ describe("performDeleteMediaAsset", () => {
 
     await restoreMediaAsset(service, result.previous)
     expect(service.createMediaAssets).toHaveBeenCalledWith(previous)
+  })
+})
+
+describe("media validation and pagination", () => {
+  it("clamps invalid, negative, and oversized limit/offset values", () => {
+    expect(parseMediaPagination({})).toEqual({ take: 200, skip: 0 })
+    expect(parseMediaPagination({ limit: "NaN", offset: "-5" })).toEqual({
+      take: 200,
+      skip: 0,
+    })
+    expect(parseMediaPagination({ limit: "99999", offset: "20" })).toEqual({
+      take: 500,
+      skip: 20,
+    })
+  })
+
+  it("rejects unsafe URL schemes and deduplicates same-batch URLs", () => {
+    expect(isAllowedMediaUrl("https://cdn.example.com/hero.webp")).toBe(true)
+    expect(isAllowedMediaUrl("/uploads/hero.webp")).toBe(true)
+    expect(isAllowedMediaUrl("javascript:alert(1)")).toBe(false)
+    expect(isAllowedMediaUrl("data:image/svg+xml,<svg/>")).toBe(false)
+    expect(isAllowedMediaUrl("//evil.example/a.png")).toBe(false)
+
+    const bad = validateMediaAssets([
+      { url: "javascript:alert(1)", filename: "x.png" },
+    ])
+    expect("error" in bad).toBe(true)
+
+    const deduped = validateMediaAssets([
+      { url: "https://cdn.example.com/a.png", filename: "a.png", alt: "old" },
+      { url: "https://cdn.example.com/a.png", filename: "a.png", alt: "new" },
+    ])
+    expect("assets" in deduped && deduped.assets).toEqual([
+      { url: "https://cdn.example.com/a.png", filename: "a.png", alt: "new" },
+    ])
   })
 })

@@ -1,13 +1,15 @@
-# @hollowpoint-io/medusa-plugin-media-library
+# @hollowpoint/medusa-plugin-media-library
 
-A browsable media library for [Medusa](https://medusajs.com) v2. The File Module uploads to storage but keeps no record — this plugin is that record.
+A browsable media library for [Medusa](https://medusajs.com) v2. The File Module uploads to storage but keeps no browsable record — this plugin is that record.
 
 Authored by Billy Mahmood. Maintained by [Hollowpoint](https://hollowpoint.io). MIT licensed.
+
+> Migrating from the legacy `@hollowpoint-io/medusa-plugin-media-library@0.1.0` package? Replace the package name with `@hollowpoint/medusa-plugin-media-library` in `package.json` and `medusa-config.ts`. Database table `media_asset` is unchanged.
 
 ## Install
 
 ```bash
-npm install @hollowpoint-io/medusa-plugin-media-library
+npm install @hollowpoint/medusa-plugin-media-library
 ```
 
 ```ts
@@ -15,7 +17,7 @@ npm install @hollowpoint-io/medusa-plugin-media-library
 module.exports = defineConfig({
   plugins: [
     {
-      resolve: "@hollowpoint-io/medusa-plugin-media-library",
+      resolve: "@hollowpoint/medusa-plugin-media-library",
       options: {},
     },
   ],
@@ -28,20 +30,21 @@ Then run migrations:
 npx medusa db:migrate
 ```
 
-Built and tested against Medusa `>=2.17 <3`. File storage is whatever the host app already configured.
+Built and tested against Medusa `>=2.17 <3`. Works with whichever File Module provider your Medusa app is configured to use (S3, R2, local, etc.).
 
 ## What you get
 
-- Admin page **Media Library** — filter, upload (via Medusa's File Module), copy URL, edit alt/role
-- Registry keyed uniquely by URL (re-registering is a no-op)
+- Admin page **Media Library** — filter by role, upload via Medusa's File Module with alt text and role, copy URL, edit metadata
+- Registry keyed uniquely by URL (re-registering updates metadata idempotently)
 - **Deleting a library row never deletes the stored file**, so existing references keep working
+- Note: the registry records assets uploaded through the Media Library UI or registered via `POST /admin/media`; it does not automatically index unrelated File Module uploads
 
 ## API
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/media` | `?role=&source=&limit=&offset=` |
-| `POST` | `/admin/media` | `{ assets: [{ url, filename, mime_type?, role?, source?, alt? }] }` |
+| `GET` | `/admin/media` | `?role=&source=&limit=&offset=` (`limit` clamped to `1..500`, default `200`) |
+| `POST` | `/admin/media` | `{ assets: [{ url, filename, mime_type?, role?, source?, alt? }] }` (max `200` per request; `http(s):` or root-relative URLs only) |
 | `DELETE` | `/admin/media/:id` | registry only |
 
 `source` is `theme` \| `content` \| `upload`.
