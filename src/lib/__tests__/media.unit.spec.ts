@@ -5,6 +5,9 @@ import {
 } from "../delete-media-asset"
 import { performUpsertMediaAssets, type MediaWriter } from "../upsert-media-assets"
 import {
+  MAX_FOLDER_LENGTH,
+  buildMimePrefixPattern,
+  escapeLikePattern,
   isAllowedMediaUrl,
   parseMediaPagination,
   validateMediaAssets,
@@ -43,6 +46,24 @@ describe("performUpsertMediaAssets", () => {
     ])
     expect(result).toMatchObject({ created: 1, updated: 1 })
     expect(result.createdIds).toEqual(["new_0"])
+  })
+  it("stores video mime_type and folder metadata", async () => {
+    const service = mockWriter([])
+    const result = await performUpsertMediaAssets(service, [
+      {
+        url: "https://cdn.example.com/roast.mp4",
+        filename: "roast.mp4",
+        mime_type: "video/mp4",
+        folder: "products",
+        role: "product_video",
+      },
+    ])
+    expect(result).toMatchObject({ created: 1, updated: 0 })
+    expect(service.created[0]).toMatchObject({
+      mime_type: "video/mp4",
+      folder: "products",
+      role: "product_video",
+    })
   })
 })
 
@@ -100,5 +121,42 @@ describe("media validation and pagination", () => {
     expect("assets" in deduped && deduped.assets).toEqual([
       { url: "https://cdn.example.com/a.png", filename: "a.png", alt: "new" },
     ])
+  })
+
+  it("keeps a trimmed folder and rejects folders over the length limit", () => {
+    const ok = validateMediaAssets([
+      { url: "https://cdn.example.com/a.mp4", filename: "a.mp4", folder: "  banners  " },
+      { url: "https://cdn.example.com/b.png", filename: "b.png", folder: "   " },
+    ])
+    expect("assets" in ok && ok.assets).toEqual([
+      { url: "https://cdn.example.com/a.mp4", filename: "a.mp4", folder: "banners" },
+      { url: "https://cdn.example.com/b.png", filename: "b.png", folder: null },
+    ])
+
+    const tooLong = validateMediaAssets([
+      {
+        url: "https://cdn.example.com/c.png",
+        filename: "c.png",
+        folder: "x".repeat(MAX_FOLDER_LENGTH + 1),
+      },
+    ])
+    expect("error" in tooLong).toBe(true)
+
+    const wrongType = validateMediaAssets([
+      { url: "https://cdn.example.com/d.png", filename: "d.png", folder: 5 },
+    ])
+    expect("error" in wrongType).toBe(true)
+  })
+
+  it("escapes LIKE wildcards in the mime_prefix filter", () => {
+    expect(escapeLikePattern("100%_\\")).toBe("100\\%\\_\\\\")
+    expect(buildMimePrefixPattern("video/")).toBe("video/%")
+    expect(buildMimePrefixPattern(" image/ ")).toBe("image/%")
+    expect(buildMimePrefixPattern("%")).toBe("\\%%")
+    expect(buildMimePrefixPattern("a_b")).toBe("a\\_b%")
+    expect(buildMimePrefixPattern("")).toBeUndefined()
+    expect(buildMimePrefixPattern("x".repeat(65))).toBeUndefined()
+    expect(buildMimePrefixPattern(["image/"])).toBeUndefined()
+    expect(buildMimePrefixPattern(undefined)).toBeUndefined()
   })
 })

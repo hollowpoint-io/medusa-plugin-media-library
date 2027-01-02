@@ -55,7 +55,7 @@ admin: {
 
 ## What you get
 
-- Admin page **Media Library** — filter by role, upload via Medusa's File Module with alt text and role, copy URL, edit metadata
+- Admin page **Media Library** — filter by type, folder and role, upload images, video and 3D models (`.glb` / `.gltf`) via Medusa's File Module with alt text, folder and role, copy URL, edit metadata
 - Registry keyed uniquely by URL (re-registering updates metadata idempotently)
 - **Deleting a library row never deletes the stored file**, so existing references keep working
 - Note: the registry records assets uploaded through the Media Library UI or registered via `POST /admin/media`; it does not automatically index unrelated File Module uploads
@@ -64,8 +64,9 @@ admin: {
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/media` | `?role=&source=&limit=&offset=` (`limit` clamped to `1..500`, default `200`) |
-| `POST` | `/admin/media` | `{ assets: [{ url, filename, mime_type?, role?, source?, alt? }] }` (max `200` per request; `http(s):` or root-relative URLs only) |
+| `GET` | `/admin/media` | `?role=&folder=&source=&mime_prefix=&limit=&offset=` (`limit` clamped to `1..500`, default `200`; `mime_prefix` max 64 chars, e.g. `video/`) |
+| `GET` | `/admin/media/folders` | distinct folders with asset counts: `{ folders: [{ name, count }] }` |
+| `POST` | `/admin/media` | `{ assets: [{ url, filename, mime_type?, role?, folder?, source?, alt? }] }` (max `200` per request; `http(s):` or root-relative URLs only) |
 | `DELETE` | `/admin/media/:id` | registry only |
 
 `source` is `theme` \| `content` \| `upload`.

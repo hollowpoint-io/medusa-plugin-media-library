@@ -86,6 +86,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "folder": {
+          "name": "folder",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -191,6 +207,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_media_asset_deleted_at\" ON \"media_asset\" (\"deleted_at\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_media_asset_folder",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_media_asset_folder\" ON \"media_asset\" (\"folder\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "media_asset_pkey",
