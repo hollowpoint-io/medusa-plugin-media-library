@@ -5,6 +5,27 @@ const ALLOWED_SOURCES = new Set(["theme", "content", "upload"])
 const MAX_BATCH_SIZE = 200
 const MAX_LIMIT = 500
 const DEFAULT_LIMIT = 200
+export const MAX_FOLDER_LENGTH = 128
+const MAX_MIME_PREFIX_LENGTH = 64
+
+/**
+ * Escape `%`, `_` and the escape character itself so user input is matched
+ * literally inside a LIKE / ILIKE pattern (PostgreSQL's default escape is `\`).
+ */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
+/**
+ * Turn the `?mime_prefix=` query value into a safe `$ilike` pattern, or
+ * `undefined` when it is missing, empty, not a string or too long.
+ */
+export function buildMimePrefixPattern(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined
+  const prefix = raw.trim()
+  if (!prefix || prefix.length > MAX_MIME_PREFIX_LENGTH) return undefined
+  return `${escapeLikePattern(prefix)}%`
+}
 
 export function parseMediaPagination(query: {
   limit?: unknown
@@ -111,6 +132,11 @@ export function validateMediaAssets(
     try {
       const mime_type = cleanOptionalText(candidate.mime_type, 128, `assets[${i}].mime_type`)
       const role = cleanOptionalText(candidate.role, 128, `assets[${i}].role`)
+      const folder = cleanOptionalText(
+        candidate.folder,
+        MAX_FOLDER_LENGTH,
+        `assets[${i}].folder`
+      )
       const alt = cleanOptionalText(candidate.alt, 500, `assets[${i}].alt`)
 
       byUrl.set(url, {
@@ -118,6 +144,7 @@ export function validateMediaAssets(
         filename,
         ...(mime_type !== undefined ? { mime_type } : {}),
         ...(role !== undefined ? { role } : {}),
+        ...(folder !== undefined ? { folder } : {}),
         ...(source !== undefined ? { source } : {}),
         ...(alt !== undefined ? { alt } : {}),
       })
